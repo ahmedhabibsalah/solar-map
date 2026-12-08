@@ -1,10 +1,19 @@
-export function sitesEn(n: number) {
-  return `${n} ${n === 1 ? "site" : "sites"}`;
+function arabicCount(
+  n: number,
+  [one, two, few, many]: [string, string, string, string],
+) {
+  if (n === 1) return one;
+  if (n === 2) return two;
+  if (n >= 3 && n <= 10) return `${n} ${few}`;
+  return `${n} ${many}`;
 }
 
-export function sitesAr(n: number) {
-  if (n === 1) return "موقع واحد";
-  if (n === 2) return "موقعان";
-  if (n >= 3 && n <= 10) return `${n} مواقع`;
-  return `${n} موقعًا`;
-}
+export const sitesEn = (n: number) => `${n} ${n === 1 ? "site" : "sites"}`;
+export const sitesAr = (n: number) =>
+  arabicCount(n, ["موقع واحد", "موقعان", "مواقع", "موقعًا"]);
+
+export const arraysEn = (n: number) => `${n} ${n === 1 ? "array" : "arrays"}`;
+export const arraysAr = (n: number) =>
+  arabicCount(n, ["مصفوفة واحدة", "مصفوفتان", "مصفوفات", "مصفوفة"]);
+
+export const panelsEn = (n: number) => `${n} ${n === 1 ? "panel" : "panels"}`;

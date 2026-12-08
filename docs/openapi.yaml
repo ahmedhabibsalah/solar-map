@@ -1,0 +1,223 @@
+openapi: 3.1.0
+info:
+  title: Solar Night Map data contract
+  version: 1.0.0
+  description: |
+    Read-only API that drives the Solar Night Map. Implement these endpoints
+    (or map your existing API in src/lib/adapter.ts) and point the app at it with
+    NEXT_PUBLIC_DATA_SOURCE_URL.
+
+    Conventions: IDs are opaque strings · coordinates are [lng, lat] (GeoJSON
+    order) · units are in field names · timestamps are ISO 8601 UTC · optional
+    fields may be omitted. The server must allow CORS from the app's origin.
+servers:
+  - url: /api
+    description: Built-in mock
+paths:
+  /cities:
+    get:
+      summary: List cities
+      responses:
+        "200":
+          description: Cities
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/City" } }
+  /cities/{cityId}/areas:
+    get:
+      summary: Areas of a city, as GeoJSON
+      parameters: [{ $ref: "#/components/parameters/cityId" }]
+      responses:
+        "200":
+          description: GeoJSON FeatureCollection of Polygon/MultiPolygon features
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AreaCollection" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /areas/{areaId}/sites:
+    get:
+      summary: Sites in an area
+      parameters: [{ $ref: "#/components/parameters/areaId" }]
+      responses:
+        "200":
+          description: Sites
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Site" } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /sites/{siteId}/arrays:
+    get:
+      summary: Arrays of a site
+      parameters: [{ $ref: "#/components/parameters/siteId" }]
+      responses:
+        "200":
+          description: Arrays
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/SolarArray" } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /arrays/{arrayId}/panels:
+    get:
+      summary: Panels of an array
+      parameters: [{ $ref: "#/components/parameters/arrayId" }]
+      responses:
+        "200":
+          description: Panels
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Panel" } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /panels/{panelId}:
+    get:
+      summary: One panel
+      parameters: [{ $ref: "#/components/parameters/panelId" }]
+      responses:
+        "200":
+          description: Panel
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Panel" }
+        "404": { $ref: "#/components/responses/NotFound" }
+components:
+  parameters:
+    cityId: { name: cityId, in: path, required: true, schema: { type: string } }
+    areaId: { name: areaId, in: path, required: true, schema: { type: string } }
+    siteId: { name: siteId, in: path, required: true, schema: { type: string } }
+    arrayId: { name: arrayId, in: path, required: true, schema: { type: string } }
+    panelId: { name: panelId, in: path, required: true, schema: { type: string } }
+  responses:
+    NotFound:
+      description: Unknown ID
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    LngLat:
+      type: array
+      description: "[longitude, latitude]"
+      prefixItems: [{ type: number }, { type: number }]
+      minItems: 2
+      maxItems: 2
+    Status:
+      type: string
+      enum: [ok, warning, fault, offline]
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, examples: [NOT_FOUND] }
+            message: { type: string }
+    City:
+      type: object
+      required: [id, name, center]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        nameAr: { type: string }
+        center: { $ref: "#/components/schemas/LngLat" }
+        bbox:
+          type: array
+          description: "[minLng, minLat, maxLng, maxLat]; framed from the areas if omitted"
+          items: { type: number }
+          minItems: 4
+          maxItems: 4
+    Area:
+      type: object
+      required: [id, cityId, name, siteCount]
+      properties:
+        id: { type: string }
+        cityId: { type: string }
+        name: { type: string }
+        nameAr: { type: string }
+        color: { type: string, description: "CSS color; assigned by the UI if omitted" }
+        labelPoint: { $ref: "#/components/schemas/LngLat" }
+        siteCount: { type: integer, minimum: 0 }
+    AreaCollection:
+      type: object
+      required: [type, features]
+      properties:
+        type: { const: FeatureCollection }
+        features:
+          type: array
+          items:
+            type: object
+            required: [type, properties, geometry]
+            properties:
+              type: { const: Feature }
+              properties: { $ref: "#/components/schemas/Area" }
+              geometry:
+                type: object
+                description: GeoJSON Polygon or MultiPolygon
+                required: [type, coordinates]
+                properties:
+                  type: { enum: [Polygon, MultiPolygon] }
+                  coordinates: { type: array }
+    Site:
+      type: object
+      required: [id, areaId, name, location, status, capacityKw, arrayCount]
+      properties:
+        id: { type: string }
+        areaId: { type: string }
+        name: { type: string }
+        location: { $ref: "#/components/schemas/LngLat" }
+        status: { $ref: "#/components/schemas/Status" }
+        capacityKw: { type: number }
+        arrayCount: { type: integer, minimum: 0 }
+        headingDeg: { type: number, description: "Dominant direction the panels face, clockwise from north" }
+        commissionedAt: { type: string, format: date-time }
+    SolarArray:
+      type: object
+      description: A group of panels on one structure, facing the same way at the same tilt
+      required: [id, siteId, name, location, headingDeg, tiltDeg, layout, modelKey, status]
+      properties:
+        id: { type: string }
+        siteId: { type: string }
+        name: { type: string }
+        location: { $ref: "#/components/schemas/LngLat" }
+        headingDeg: { type: number, description: "Direction the panels face, clockwise from north (180 = south)" }
+        tiltDeg: { type: number }
+        layout:
+          type: object
+          required: [rows, cols]
+          properties:
+            rows: { type: integer, minimum: 1 }
+            cols: { type: integer, minimum: 1 }
+        modelKey: { type: string, examples: [standard-2x6] }
+        status: { $ref: "#/components/schemas/Status" }
+    Panel:
+      type: object
+      required: [id, arrayId, row, col, status, ratedPowerW]
+      properties:
+        id: { type: string }
+        arrayId: { type: string }
+        row: { type: integer, minimum: 0, description: "0-based; row 0 is the back (high) row" }
+        col: { type: integer, minimum: 0, description: "0-based, left to right when facing the panels" }
+        status: { $ref: "#/components/schemas/Status" }
+        ratedPowerW: { type: number }
+        telemetry:
+          type: object
+          required: [powerW, voltageV, currentA, temperatureC, at]
+          properties:
+            powerW: { type: number }
+            voltageV: { type: number }
+            currentA: { type: number }
+            temperatureC: { type: number }
+            at: { type: string, format: date-time }
+        yield:
+          type: object
+          required: [todayKwh, totalMwh]
+          properties:
+            todayKwh: { type: number }
+            totalMwh: { type: number }
+        info:
+          type: object
+          properties:
+            serial: { type: string }
+            manufacturer: { type: string }
+            model: { type: string }
+            installedAt: { type: string, format: date-time }
+            efficiencyPct: { type: number }

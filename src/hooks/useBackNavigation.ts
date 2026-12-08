@@ -8,7 +8,7 @@ import { useMapRoute } from "./useMapRoute";
 
 export function useBackNavigation() {
   const router = useRouter();
-  const { cityId, areaId, siteId, level } = useMapRoute();
+  const { cityId, areaId, siteId, arrayId, level } = useMapRoute();
 
   return useCallback(() => {
     const {
@@ -26,6 +26,9 @@ export function useBackNavigation() {
 
     switch (level) {
       case "panel":
+        router.push(routes.array(cityId, areaId!, siteId!, arrayId!));
+        break;
+      case "array":
         router.push(routes.site(cityId, areaId!, siteId!));
         break;
       case "site":
@@ -38,7 +41,7 @@ export function useBackNavigation() {
         if (expanded) setExpanded(false);
         break;
     }
-  }, [router, cityId, areaId, siteId, level]);
+  }, [router, cityId, areaId, siteId, arrayId, level]);
 }
 
 export function useBackKeys() {

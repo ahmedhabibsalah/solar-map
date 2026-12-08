@@ -18,23 +18,23 @@ import {
   type Group,
   type PerspectiveCamera,
 } from "three";
-import { MODEL_URL, findPanelNode } from "@/lib/model";
+import { findPanelNode, getModel, nodeOf } from "@/lib/models";
 import { prefersReducedMotion } from "@/lib/motion";
 import { STATUS } from "@/lib/status";
-import type { PanelStatus } from "@/lib/types";
+import type { Status } from "@/lib/types";
 import { getCellTexture } from "./cellTexture";
 
 interface Props {
-  /** GLB node index of the panel to show */
-  index: number;
-  status: PanelStatus | null;
+  modelKey: string;
+  row: number;
+  col: number;
+  status: Status | null;
 }
 
-const ARRAY_TILT = MathUtils.degToRad(35);
 const FOV = 30;
 const NARROW_PX = 640;
 
-export default function PanelViewer({ index, status }: Props) {
+export default function PanelViewer(props: Props) {
   return (
     <motion.div
       className="absolute inset-0"
@@ -83,25 +83,28 @@ export default function PanelViewer({ index, status }: Props) {
           />
         </Environment>
         <Suspense fallback={null}>
-          <PanelScene index={index} status={status} />
+          <PanelScene {...props} />
         </Suspense>
       </Canvas>
     </motion.div>
   );
 }
 
-function PanelScene({ index, status }: Props) {
-  const { scene } = useGLTF(MODEL_URL);
+function PanelScene({ modelKey, row, col, status }: Props) {
+  const model = getModel(modelKey);
+  const index = nodeOf(model, row, col);
+
+  const arrayTilt = MathUtils.degToRad(model.tiltDeg);
+  const { scene } = useGLTF(model.url);
   const group = useRef<Group>(null);
   const progress = useRef(prefersReducedMotion() ? 1 : 0);
 
-  // Clone just this panel, drop its tilt, face it toward the camera, center it.
   const panel = useMemo(() => {
     const node = findPanelNode(scene, index);
     if (!node) return null;
     const p = node.clone(true);
     p.position.set(0, 0, 0);
-    // Local +Y is the glass normal, local Z the long side → normal to +Z (camera).
+
     p.quaternion.copy(
       new Quaternion().setFromEuler(new Euler(Math.PI / 2, 0, 0)),
     );
@@ -121,7 +124,7 @@ function PanelScene({ index, status }: Props) {
         mat.roughness = 0.18;
         mat.envMapIntensity = 1.2;
       } else {
-        mat.color = new Color("#b8c0cc"); // aluminium frame
+        mat.color = new Color("#b8c0cc");
         mat.metalness = 0.85;
         mat.roughness = 0.35;
       }
@@ -136,8 +139,8 @@ function PanelScene({ index, status }: Props) {
   useFrame((_, delta) => {
     if (!group.current) return;
     progress.current = Math.min(1, progress.current + delta / 0.9);
-    const t = 1 - (1 - progress.current) ** 3; // easeOutCubic
-    group.current.rotation.x = -ARRAY_TILT * (1 - t);
+    const t = 1 - (1 - progress.current) ** 3;
+    group.current.rotation.x = -arrayTilt * (1 - t);
     group.current.scale.setScalar(0.85 + 0.15 * t);
   });
 
@@ -212,8 +215,8 @@ function FixedCamera() {
     const dist = Math.max(fitH, fitW);
 
     const viewH = 2 * dist * tanHalf;
-    const offsetX = narrow ? 0 : -viewH * aspect * 0.14; // move camera left → panel right
-    const offsetY = narrow ? -viewH * 0.27 : 0; // move camera down → panel up
+    const offsetX = narrow ? 0 : -viewH * aspect * 0.14;
+    const offsetY = narrow ? -viewH * 0.27 : 0;
 
     camera.position.set(offsetX, offsetY, dist);
     camera.lookAt(offsetX, offsetY, 0);

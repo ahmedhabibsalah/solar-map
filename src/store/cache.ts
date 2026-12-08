@@ -1,7 +1,11 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 
-type Entry = { status: "loading" | "ready" | "error"; data?: unknown };
+type Entry = {
+  status: "loading" | "ready" | "error";
+  data?: unknown;
+  error?: string;
+};
 
 interface CacheState {
   entries: Record<string, Entry>;
@@ -20,7 +24,10 @@ const useCache = create<CacheState>((set, get) => ({
       }));
     } catch (err) {
       console.error(err);
-      set((s) => ({ entries: { ...s.entries, [key]: { status: "error" } } }));
+      const error = err instanceof Error ? err.message : String(err);
+      set((s) => ({
+        entries: { ...s.entries, [key]: { status: "error", error } },
+      }));
     }
   },
 }));
@@ -31,11 +38,13 @@ export function useCached<T>(key: string | null, fetcher: () => Promise<T>) {
 
   useEffect(() => {
     if (key) void load(key, fetcher);
+
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, load]);
 
   return {
     data: (entry?.data as T | undefined) ?? null,
-    status: key ? (entry?.status ?? "loading") : "idle",
+    status: key ? (entry?.status ?? "loading") : ("idle" as const),
+    error: entry?.error ?? null,
   };
 }

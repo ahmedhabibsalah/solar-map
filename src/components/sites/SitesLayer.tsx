@@ -4,81 +4,100 @@ import { Suspense, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Marker } from "react-map-gl/maplibre";
 import { Canvas } from "react-three-map/maplibre";
+import { useMapRoute } from "@/hooks/useMapRoute";
 import { useMapZoom } from "@/hooks/useMapZoom";
 import { useSiteClusters, type SiteItem } from "@/hooks/useSiteClusters";
-import { panelId as toPanelId, parsePanelId } from "@/lib/ids";
+import { getModel, slotOf } from "@/lib/models";
 import { routes } from "@/lib/routes";
-import type { City, PanelStatus, Site } from "@/lib/types";
-import { usePanels, useSites } from "@/store/sites";
+import { worstStatus } from "@/lib/status";
+import type { City, Panel, Site, SolarArray } from "@/lib/types";
+import { useArrays, usePanels, useSites } from "@/store/data";
 import { useUi } from "@/store/ui";
+import ArrayModel from "./ArrayModel";
 import ClusterPicker from "./ClusterPicker";
-import SiteModel from "./SiteModel";
 
-interface Props {
-  city: City;
-  areaId: string | null;
-  siteId: string | null;
-  panelId: string | null;
-}
+const SYMBOL_MIN_PX = 44;
 
-const ORDER: PanelStatus[] = ["fault", "offline", "warning", "ok"];
-const worst = (sites: Site[]) =>
-  ORDER.find((s) => sites.some((site) => site.status === s)) ?? "ok";
-
-export default function SitesLayer({ city, areaId, siteId, panelId }: Props) {
+export default function SitesLayer({ city }: { city: City }) {
   const router = useRouter();
+  const { areaId, siteId, arrayId, panelId, level } = useMapRoute();
   const zoom = useMapZoom(0.5);
   const { sites } = useSites(areaId);
-  const { panels } = usePanels(siteId);
+  const { arrays } = useArrays(siteId);
+  const { panels } = usePanels(arrayId);
   const items = useSiteClusters(areaId ? sites : null, zoom);
-  const selectedPanelIndex = panelId
-    ? (parsePanelId(panelId)?.index ?? null)
-    : null;
-
-  const hoveredPanelIndex = useUi((s) => s.hoveredPanelIndex);
-  const setHoveredPanelIndex = useUi((s) => s.setHoveredPanelIndex);
 
   const hoveredSiteId = useUi((s) => s.hoveredSiteId);
   const setHoveredSiteId = useUi((s) => s.setHoveredSiteId);
+  const hoveredArrayId = useUi((s) => s.hoveredArrayId);
+  const setHoveredArrayId = useUi((s) => s.setHoveredArrayId);
+  const hoveredPanelSlot = useUi((s) => s.hoveredPanelSlot);
+  const setHoveredPanelSlot = useUi((s) => s.setHoveredPanelSlot);
   const openClusterKey = useUi((s) => s.openClusterKey);
   const setOpenClusterKey = useUi((s) => s.setOpenClusterKey);
 
+  const openArray = arrays?.find((a) => a.id === arrayId) ?? null;
+  const openPanel = panels?.find((p) => p.id === panelId) ?? null;
+  const selectedSlot =
+    openArray && openPanel
+      ? slotOf(getModel(openArray.modelKey), openPanel.row, openPanel.col)
+      : null;
+
   useEffect(() => {
     setOpenClusterKey(null);
-  }, [areaId, siteId, setOpenClusterKey]);
+    setHoveredArrayId(null);
+    setHoveredPanelSlot(null);
+  }, [
+    areaId,
+    siteId,
+    arrayId,
+    setOpenClusterKey,
+    setHoveredArrayId,
+    setHoveredPanelSlot,
+  ]);
 
-  const openSite = useCallback(
-    (site: Site) => {
-      if (useUi.getState().transitioning || !areaId) return;
+  const go = useCallback(
+    (href: string, replace = false) => {
+      if (useUi.getState().transitioning) return;
       setOpenClusterKey(null);
       setHoveredSiteId(null);
-      router.push(routes.site(city.id, areaId, site.id));
+      setHoveredArrayId(null);
+      setHoveredPanelSlot(null);
+      if (replace) router.replace(href);
+      else router.push(href);
     },
-    [router, city.id, areaId, setOpenClusterKey, setHoveredSiteId],
+    [
+      router,
+      setOpenClusterKey,
+      setHoveredSiteId,
+      setHoveredArrayId,
+      setHoveredPanelSlot,
+    ],
   );
 
-  const openPanel = useCallback(
-    (index: number) => {
-      if (useUi.getState().transitioning || !areaId || !siteId) return;
-      setHoveredPanelIndex(null);
-      router.push(
-        routes.panel(city.id, areaId, siteId, toPanelId(siteId, index)),
+  const openSite = (site: Site) =>
+    areaId && go(routes.site(city.id, areaId, site.id));
+  const selectArray = (a: SolarArray) =>
+    areaId &&
+    siteId &&
+    go(
+      routes.array(city.id, areaId, siteId, a.id),
+      level === "array" || level === "panel",
+    );
+  const selectPanel = (p: Panel) =>
+    areaId &&
+    siteId &&
+    arrayId &&
+    go(routes.panel(city.id, areaId, siteId, arrayId, p.id));
+
+  const selectItem = (item: SiteItem) => {
+    if (useUi.getState().transitioning) return;
+    if (item.sites.length === 1) openSite(item.sites[0]);
+    else
+      setOpenClusterKey(
+        useUi.getState().openClusterKey === item.key ? null : item.key,
       );
-    },
-    [router, city.id, areaId, siteId, setHoveredPanelIndex],
-  );
-
-  const select = useCallback(
-    (item: SiteItem) => {
-      if (useUi.getState().transitioning) return;
-      if (item.sites.length === 1) openSite(item.sites[0]);
-      else
-        setOpenClusterKey(
-          useUi.getState().openClusterKey === item.key ? null : item.key,
-        );
-    },
-    [openSite, setOpenClusterKey],
-  );
+  };
 
   const openCluster = items.find(
     (i) => i.key === openClusterKey && i.sites.length > 1,
@@ -86,6 +105,8 @@ export default function SitesLayer({ city, areaId, siteId, panelId }: Props) {
   const hoveredItem = items.find((i) =>
     i.sites.some((s) => s.id === hoveredSiteId),
   );
+  const hoveredArray =
+    level === "site" ? arrays?.find((a) => a.id === hoveredArrayId) : null;
 
   return (
     <>
@@ -109,30 +130,50 @@ export default function SitesLayer({ city, areaId, siteId, panelId }: Props) {
         <Suspense fallback={null}>
           {items.map((item) => {
             const first = item.sites[0];
-            const highlighted = item.sites.some(
-              (s) => s.id === hoveredSiteId || s.id === siteId,
-            );
-            const isOpenSite = item.sites.length === 1 && first.id === siteId;
+            if (item.sites.length === 1 && first.id === siteId) return null;
             return (
-              <SiteModel
+              <ArrayModel
                 key={item.key}
                 lngLat={item.lngLat}
                 origin={city.center}
-                heading={first.heading}
-                status={worst(item.sites)}
-                highlighted={highlighted}
-                onSelect={() => select(item)}
+                headingDeg={first.headingDeg ?? 180}
+                marker="ring"
+                status={worstStatus(item.sites.map((s) => s.status))}
+                highlighted={item.sites.some((s) => s.id === hoveredSiteId)}
+                minScreenPx={SYMBOL_MIN_PX}
+                onSelect={() => selectItem(item)}
                 onHover={(on) => setHoveredSiteId(on ? first.id : null)}
-                {...(isOpenSite && {
-                  panels,
-                  hoveredPanelIndex,
-                  selectedPanelIndex,
-                  onPanelHover: setHoveredPanelIndex,
-                  onPanelSelect: openPanel,
-                })}
               />
             );
           })}
+
+          {siteId &&
+            arrays?.map((a) => {
+              const isOpen = a.id === arrayId;
+              return (
+                <ArrayModel
+                  key={a.id}
+                  lngLat={a.location}
+                  origin={city.center}
+                  headingDeg={a.headingDeg}
+                  modelKey={a.modelKey}
+                  marker="pad"
+                  status={a.status}
+                  highlighted={a.id === hoveredArrayId || isOpen}
+                  faded={Boolean(arrayId) && !isOpen}
+                  minScreenPx={0}
+                  onSelect={() => !isOpen && selectArray(a)}
+                  onHover={(on) => setHoveredArrayId(on ? a.id : null)}
+                  {...(isOpen && {
+                    panels,
+                    hoveredSlot: hoveredPanelSlot,
+                    selectedSlot,
+                    onPanelHover: setHoveredPanelSlot,
+                    onPanelSelect: selectPanel,
+                  })}
+                />
+              );
+            })}
         </Suspense>
       </Canvas>
 
@@ -150,7 +191,7 @@ export default function SitesLayer({ city, areaId, siteId, panelId }: Props) {
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                select(item);
+                selectItem(item);
               }}
               aria-label={`${item.sites.length} sites, choose one`}
               className="rounded-full border border-white/20 bg-slate-950/90 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-slate-100 shadow-lg backdrop-blur transition hover:bg-slate-800"
@@ -164,18 +205,19 @@ export default function SitesLayer({ city, areaId, siteId, panelId }: Props) {
         hoveredItem.sites.length === 1 &&
         hoveredItem.key !== openClusterKey &&
         hoveredItem.sites[0].id !== siteId && (
-          <Marker
-            longitude={hoveredItem.lngLat[0]}
-            latitude={hoveredItem.lngLat[1]}
-            anchor="bottom"
-            offset={[0, -34]}
-            style={{ pointerEvents: "none" }}
-          >
-            <span className="whitespace-nowrap rounded-md bg-slate-950/90 px-2 py-1 text-[11px] text-slate-100 shadow-lg">
-              {hoveredItem.sites[0].name}
-            </span>
-          </Marker>
+          <NameTag
+            lngLat={hoveredItem.lngLat}
+            text={hoveredItem.sites[0].name}
+          />
         )}
+
+      {hoveredArray && (
+        <NameTag
+          lngLat={hoveredArray.location}
+          text={hoveredArray.name}
+          offset={-40}
+        />
+      )}
 
       {openCluster && (
         <Marker
@@ -193,5 +235,29 @@ export default function SitesLayer({ city, areaId, siteId, panelId }: Props) {
         </Marker>
       )}
     </>
+  );
+}
+
+function NameTag({
+  lngLat,
+  text,
+  offset = -34,
+}: {
+  lngLat: [number, number];
+  text: string;
+  offset?: number;
+}) {
+  return (
+    <Marker
+      longitude={lngLat[0]}
+      latitude={lngLat[1]}
+      anchor="bottom"
+      offset={[0, offset]}
+      style={{ pointerEvents: "none" }}
+    >
+      <span className="whitespace-nowrap rounded-md bg-slate-950/90 px-2 py-1 text-[11px] text-slate-100 shadow-lg">
+        {text}
+      </span>
+    </Marker>
   );
 }

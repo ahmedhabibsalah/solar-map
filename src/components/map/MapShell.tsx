@@ -7,20 +7,19 @@ import { AnimatePresence } from "framer-motion";
 import { setWorkerUrl } from "maplibre-gl";
 import Map, {
   NavigationControl,
-  type MapLayerMouseEvent,
   type MapEvent,
+  type MapLayerMouseEvent,
 } from "react-map-gl/maplibre";
 import PanelViewer from "@/components/panel/PanelViewer";
 import SitesLayer from "@/components/sites/SitesLayer";
 import { useBackKeys } from "@/hooks/useBackNavigation";
 import { useMapRoute } from "@/hooks/useMapRoute";
-import { parsePanelId } from "@/lib/ids";
+import { CITY_VIEW } from "@/lib/config";
 import { MAP_STYLE_URL } from "@/lib/map";
 import { applyNightStyle } from "@/lib/nightStyle";
 import { routes } from "@/lib/routes";
 import type { City } from "@/lib/types";
-import { useAreas } from "@/store/areas";
-import { usePanels, useSites } from "@/store/sites";
+import { useAreas, useArrays, usePanels, useSites } from "@/store/data";
 import { useUi } from "@/store/ui";
 import AreaLabels from "./AreaLabels";
 import AreasLayer, { AREAS_FILL_LAYER } from "./AreasLayer";
@@ -28,22 +27,28 @@ import CameraController from "./CameraController";
 
 setWorkerUrl("/maplibre-gl-worker.mjs");
 
+const ATTRIBUTION =
+  'Areas: OCHA/HDX, CAPMAS via <a href="https://www.geoboundaries.org" target="_blank" rel="noopener">geoBoundaries</a> (CC BY 3.0 IGO) · Model: <a href="https://sketchfab.com/kking88gb" target="_blank" rel="noopener">kking88gb</a> (CC BY 4.0)';
+
 export default function MapShell({ city }: { city: City }) {
   const router = useRouter();
-  const { areaId, siteId, panelId, level } = useMapRoute();
+  const { areaId, siteId, arrayId, panelId, level } = useMapRoute();
   const { areas } = useAreas(city.id);
   const { sites } = useSites(areaId);
-  const { panels } = usePanels(siteId);
+  const { arrays } = useArrays(siteId);
+  const { panels } = usePanels(arrayId);
   const hoveredAreaId = useUi((s) => s.hoveredAreaId);
   const hoveredSiteId = useUi((s) => s.hoveredSiteId);
-  const hoveredPanelIndex = useUi((s) => s.hoveredPanelIndex);
+  const hoveredArrayId = useUi((s) => s.hoveredArrayId);
+  const hoveredPanelSlot = useUi((s) => s.hoveredPanelSlot);
   const setHoveredAreaId = useUi((s) => s.setHoveredAreaId);
 
-  const panelIndex = panelId ? (parsePanelId(panelId)?.index ?? null) : null;
-  const panel = panels?.find((p) => p.index === panelIndex) ?? null;
-  const panelOpen = level === "panel" && panelIndex !== null;
-  // Site and panel views use a fixed camera: no pan, zoom or rotate.
-  const locked = level === "site" || level === "panel";
+  const site = sites?.find((s) => s.id === siteId) ?? null;
+  const array = arrays?.find((a) => a.id === arrayId) ?? null;
+  const panel = panels?.find((p) => p.id === panelId) ?? null;
+  const panelOpen = level === "panel" && Boolean(array && panel);
+
+  const locked = level === "site" || level === "array" || level === "panel";
 
   const [loaded, setLoaded] = useState(false);
 
@@ -72,21 +77,23 @@ export default function MapShell({ city }: { city: City }) {
     (e: MapLayerMouseEvent) => {
       const ui = useUi.getState();
       if (ui.transitioning) return;
-      if (ui.hoveredSiteId) return; // the 3D model handles its own click
+      if (ui.hoveredSiteId || ui.hoveredArrayId) return;
       if (ui.openClusterKey) {
-        ui.setOpenClusterKey(null); // click outside closes the picker
+        ui.setOpenClusterKey(null);
         return;
       }
+      if (locked) return;
       const id = e.features?.[0]?.properties?.id as string | undefined;
       if (id && id !== areaId) router.push(routes.area(city.id, id));
     },
-    [router, city.id, areaId],
+    [router, city.id, areaId, locked],
   );
 
   const pointer =
-    hoveredPanelIndex !== null ||
+    hoveredPanelSlot !== null ||
     hoveredSiteId ||
-    (hoveredAreaId && hoveredAreaId !== areaId);
+    (level === "site" && hoveredArrayId) ||
+    (!locked && hoveredAreaId && hoveredAreaId !== areaId);
 
   return (
     <>
@@ -104,19 +111,13 @@ export default function MapShell({ city }: { city: City }) {
           initialViewState={{
             longitude: city.center[0],
             latitude: city.center[1],
-            zoom: city.zoom,
-            pitch: city.pitch,
-            bearing: city.bearing,
+            ...CITY_VIEW,
           }}
           mapStyle={MAP_STYLE_URL}
           maxPitch={70}
           maxZoom={23}
           style={{ position: "absolute", inset: 0 }}
-          attributionControl={{
-            compact: true,
-            customAttribution:
-              'Districts: <a href="https://www.geoboundaries.org" target="_blank" rel="noopener">geoBoundaries</a> (CC BY 4.0) · Model: <a href="https://sketchfab.com/kking88gb" target="_blank" rel="noopener">kking88gb</a> (CC BY 4.0)',
-          }}
+          attributionControl={{ compact: true, customAttribution: ATTRIBUTION }}
           interactiveLayerIds={[AREAS_FILL_LAYER]}
           cursor={pointer ? "pointer" : locked ? "default" : "grab"}
           dragPan={!locked}
@@ -132,19 +133,18 @@ export default function MapShell({ city }: { city: City }) {
         >
           <AreasLayer areas={areas} selectedId={areaId} />
           <AreaLabels areas={areas} selectedId={areaId} />
-          <SitesLayer
-            city={city}
-            areaId={areaId}
-            siteId={siteId}
-            panelId={panelId}
-          />
+          <SitesLayer city={city} />
           <CameraController
             city={city}
             areas={areas}
             areaId={areaId}
-            sites={sites}
+            site={site}
             siteId={siteId}
-            panelIndex={panelIndex}
+            arrays={siteId ? arrays : null}
+            array={array}
+            arrayId={arrayId}
+            panel={panel}
+            panelId={panelId}
           />
           {!locked && (
             <NavigationControl position="bottom-right" visualizePitch />
@@ -168,11 +168,13 @@ export default function MapShell({ city }: { city: City }) {
       </div>
 
       <AnimatePresence>
-        {panelOpen && (
+        {panelOpen && array && panel && (
           <PanelViewer
-            key={panelIndex}
-            index={panelIndex}
-            status={panel?.status ?? null}
+            key={panel.id}
+            modelKey={array.modelKey}
+            row={panel.row}
+            col={panel.col}
+            status={panel.status}
           />
         )}
       </AnimatePresence>

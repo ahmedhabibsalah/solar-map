@@ -17,8 +17,11 @@ interface UiState {
   openClusterKey: string | null;
   setOpenClusterKey: (key: string | null) => void;
 
-  hoveredPanelIndex: number | null;
-  setHoveredPanelIndex: (index: number | null) => void;
+  hoveredArrayId: string | null;
+  setHoveredArrayId: (id: string | null) => void;
+
+  hoveredPanelSlot: number | null;
+  setHoveredPanelSlot: (slot: number | null) => void;
 }
 
 export const useUi = create<UiState>((set) => ({
@@ -38,6 +41,9 @@ export const useUi = create<UiState>((set) => ({
   openClusterKey: null,
   setOpenClusterKey: (openClusterKey) => set({ openClusterKey }),
 
-  hoveredPanelIndex: null,
-  setHoveredPanelIndex: (hoveredPanelIndex) => set({ hoveredPanelIndex }),
+  hoveredArrayId: null,
+  setHoveredArrayId: (hoveredArrayId) => set({ hoveredArrayId }),
+
+  hoveredPanelSlot: null,
+  setHoveredPanelSlot: (hoveredPanelSlot) => set({ hoveredPanelSlot }),
 }));

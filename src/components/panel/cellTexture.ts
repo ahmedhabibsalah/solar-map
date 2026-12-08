@@ -5,8 +5,8 @@ let cached: CanvasTexture | null = null;
 export function getCellTexture(): CanvasTexture {
   if (cached) return cached;
 
-  const W = 1030; // along the long side
-  const H = 600; // across (panel aspect ≈ 1.70 : 0.992)
+  const W = 1030;
+  const H = 600;
   const ALONG = 10;
   const ACROSS = 6;
   const PAD = 14;
@@ -22,7 +22,7 @@ export function getCellTexture(): CanvasTexture {
 
   const cw = (W - PAD * 2 - GAP * (ALONG - 1)) / ALONG;
   const ch = (H - PAD * 2 - GAP * (ACROSS - 1)) / ACROSS;
-  const cut = Math.min(cw, ch) * 0.12; // chamfered cell corners
+  const cut = Math.min(cw, ch) * 0.12;
 
   for (let a = 0; a < ALONG; a++) {
     for (let b = 0; b < ACROSS; b++) {

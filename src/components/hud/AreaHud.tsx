@@ -5,16 +5,16 @@ import { useMapRoute } from "@/hooks/useMapRoute";
 import { sitesAr, sitesEn } from "@/lib/i18n";
 import { routes } from "@/lib/routes";
 import { STATUS } from "@/lib/status";
-import { useAreas } from "@/store/areas";
-import { useSites } from "@/store/sites";
+import { useAreas, useSites } from "@/store/data";
 import { useUi } from "@/store/ui";
 import BackButton from "./BackButton";
+import HudCard, { HudMessage } from "./HudCard";
 
 export default function AreaHud() {
   const router = useRouter();
   const { cityId, areaId } = useMapRoute();
   const { areas, status } = useAreas(cityId);
-  const { sites, status: sitesStatus } = useSites(areaId);
+  const { sites, status: sitesStatus, error } = useSites(areaId);
   const hoveredSiteId = useUi((s) => s.hoveredSiteId);
   const setHoveredSiteId = useUi((s) => s.setHoveredSiteId);
   const transitioning = useUi((s) => s.transitioning);
@@ -23,20 +23,14 @@ export default function AreaHud() {
   )?.properties;
 
   return (
-    <div className="pointer-events-auto absolute left-3 top-3 flex max-h-[calc(100%-1.5rem)] w-64 max-w-[calc(100%-4.5rem)] flex-col gap-3 rounded-xl border border-white/10 bg-slate-950/75 p-3 shadow-xl backdrop-blur-md">
+    <HudCard>
       <BackButton />
 
       {status === "loading" && (
         <div className="h-12 animate-pulse rounded bg-white/5" />
       )}
-
       {status !== "loading" && !area && (
-        <p className="text-sm text-slate-300">
-          Area not found ·{" "}
-          <span lang="ar" dir="rtl">
-            المنطقة غير موجودة
-          </span>
-        </p>
+        <HudMessage en="Area not found" ar="المنطقة غير موجودة" />
       )}
 
       {area && (
@@ -52,9 +46,15 @@ export default function AreaHud() {
             <h2 className="text-base font-semibold leading-tight text-slate-50">
               {area.name}
             </h2>
-            <p lang="ar" dir="rtl" className="text-left text-sm text-slate-300">
-              {area.nameAr}
-            </p>
+            {area.nameAr && (
+              <p
+                lang="ar"
+                dir="rtl"
+                className="text-left text-sm text-slate-300"
+              >
+                {area.nameAr}
+              </p>
+            )}
             <p className="pt-1 text-xs text-slate-400">
               {sitesEn(area.siteCount)} ·{" "}
               <span lang="ar" dir="rtl">
@@ -65,7 +65,15 @@ export default function AreaHud() {
         </div>
       )}
 
-      {area && (
+      {area && sitesStatus === "error" && (
+        <HudMessage
+          en="Couldn't load sites"
+          ar="تعذر تحميل المواقع"
+          detail={error}
+        />
+      )}
+
+      {area && sitesStatus !== "error" && (
         <ul className="-mx-1 hidden min-h-0 overflow-y-auto border-t border-white/5 pt-2 sm:block">
           {sitesStatus === "loading" &&
             Array.from({ length: 3 }, (_, i) => (
@@ -96,14 +104,17 @@ export default function AreaHud() {
                   title={`${STATUS[s.status].en} · ${STATUS[s.status].ar}`}
                 />
                 <span className="flex-1 truncate">{s.name}</span>
-                <span className="tabular-nums text-slate-500">
-                  {s.capacityKw} kW
+                <span
+                  className="tabular-nums text-slate-500"
+                  title={`${s.arrayCount} arrays`}
+                >
+                  {s.arrayCount}× · {s.capacityKw} kW
                 </span>
               </button>
             </li>
           ))}
         </ul>
       )}
-    </div>
+    </HudCard>
   );
 }

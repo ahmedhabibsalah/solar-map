@@ -3,7 +3,7 @@
 import { Marker } from "react-map-gl/maplibre";
 import { useMapZoom } from "@/hooks/useMapZoom";
 import { sitesAr, sitesEn } from "@/lib/i18n";
-import type { AreaCollection } from "@/lib/types";
+import type { ResolvedAreaCollection as AreaCollection } from "@/lib/types";
 import { useUi } from "@/store/ui";
 
 interface Props {
@@ -22,7 +22,7 @@ export default function AreaLabels({ areas, selectedId }: Props) {
   return (
     <>
       {areas.features.map(({ properties: a }) => {
-        if (a.id === selectedId) return null; // the HUD names the selected area
+        if (a.id === selectedId) return null;
         const hovered = a.id === hoveredAreaId;
         if (!hovered && zoom < HIDE_BELOW_ZOOM) return null;
 

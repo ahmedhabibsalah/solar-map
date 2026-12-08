@@ -117,7 +117,5 @@ export function applyNightStyle(map: MapLibreMap) {
       "horizon-fog-blend": 0.7,
       "fog-ground-blend": 0.4,
     });
-  } catch {
-    /* sky unsupported: ignore */
-  }
+  } catch {}
 }

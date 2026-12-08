@@ -3,16 +3,15 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMapRoute } from "@/hooks/useMapRoute";
-import { getCity } from "@/lib/cities";
 import { sitesAr, sitesEn } from "@/lib/i18n";
 import { routes } from "@/lib/routes";
-import { useAreas } from "@/store/areas";
+import { useAreas, useCity } from "@/store/data";
 import { useUi } from "@/store/ui";
 
 export default function CityHud() {
   const router = useRouter();
   const { cityId } = useMapRoute();
-  const city = getCity(cityId);
+  const { city } = useCity(cityId);
   const { areas, status } = useAreas(cityId);
   const hoveredAreaId = useUi((s) => s.hoveredAreaId);
   const setHoveredAreaId = useUi((s) => s.setHoveredAreaId);

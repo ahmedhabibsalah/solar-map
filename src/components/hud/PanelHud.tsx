@@ -1,40 +1,44 @@
 "use client";
 
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { useMapRoute } from "@/hooks/useMapRoute";
-import { panelId as toPanelId, parsePanelId } from "@/lib/ids";
-import { PANEL_LAYOUT, panelNumber } from "@/lib/model";
 import { routes } from "@/lib/routes";
 import { STATUS } from "@/lib/status";
-import { usePanels, useSites } from "@/store/sites";
+import { useArrays, usePanels } from "@/store/data";
 import { useUi } from "@/store/ui";
 import BackButton from "./BackButton";
-
-const SLOTS = PANEL_LAYOUT.length;
+import { HudMessage } from "./HudCard";
 
 export default function PanelHud() {
   const router = useRouter();
-  const { cityId, areaId, siteId, panelId } = useMapRoute();
-  const { sites } = useSites(areaId);
-  const { panels, status } = usePanels(siteId);
-  const site = sites?.find((s) => s.id === siteId);
-  const index = panelId ? (parsePanelId(panelId)?.index ?? null) : null;
-  const panel = panels?.find((p) => p.index === index);
-  const number = index !== null ? panelNumber(index) : 0;
+  const { cityId, areaId, siteId, arrayId, panelId } = useMapRoute();
+  const { arrays } = useArrays(siteId);
+  const { panels, status } = usePanels(arrayId);
+  const array = arrays?.find((a) => a.id === arrayId);
+
+  const ordered = useMemo(
+    () => [...(panels ?? [])].sort((a, b) => a.row - b.row || a.col - b.col),
+    [panels],
+  );
+  const position = ordered.findIndex((p) => p.id === panelId);
+  const panel = position >= 0 ? ordered[position] : null;
 
   const step = useCallback(
     (dir: 1 | -1) => {
-      if (!siteId || !areaId || !number || useUi.getState().transitioning)
+      if (
+        !areaId ||
+        !siteId ||
+        !arrayId ||
+        position < 0 ||
+        useUi.getState().transitioning
+      )
         return;
-      const slot = (number - 1 + dir + SLOTS) % SLOTS;
-      const next = PANEL_LAYOUT[slot];
-      router.replace(
-        routes.panel(cityId, areaId, siteId, toPanelId(siteId, next)),
-      );
+      const next = ordered[(position + dir + ordered.length) % ordered.length];
+      router.replace(routes.panel(cityId, areaId, siteId, arrayId, next.id));
     },
-    [router, cityId, areaId, siteId, number],
+    [router, cityId, areaId, siteId, arrayId, ordered, position],
   );
 
   useEffect(() => {
@@ -45,6 +49,10 @@ export default function PanelHud() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [step]);
+
+  const t = panel?.telemetry;
+  const y = panel?.yield;
+  const info = panel?.info;
 
   return (
     <motion.div
@@ -72,24 +80,22 @@ export default function PanelHud() {
       {status === "loading" && (
         <div className="mt-3 h-40 animate-pulse rounded bg-white/5" />
       )}
-
       {status !== "loading" && !panel && (
-        <p className="mt-3 text-sm text-slate-300">
-          Panel not found ·{" "}
-          <span lang="ar" dir="rtl">
-            اللوح غير موجود
-          </span>
-        </p>
+        <div className="mt-3">
+          <HudMessage en="Panel not found" ar="اللوح غير موجود" />
+        </div>
       )}
 
       {panel && (
         <div className="mt-3 space-y-3">
           <div className="space-y-1">
-            {site && <p className="text-[11px] text-slate-400">{site.name}</p>}
+            {array && (
+              <p className="text-[11px] text-slate-400">{array.name}</p>
+            )}
             <h2 className="text-lg font-semibold leading-tight text-slate-50">
-              Panel {number}{" "}
+              Panel {position + 1}{" "}
               <span className="text-sm font-normal text-slate-500">
-                of {SLOTS}
+                of {ordered.length}
               </span>
             </h2>
             <p className="flex items-center gap-1.5 text-xs text-slate-200">
@@ -104,59 +110,73 @@ export default function PanelHud() {
               <span lang="ar" dir="rtl">
                 {STATUS[panel.status].ar}
               </span>
-            </p>
-          </div>
-
-          <div className="rounded-lg border border-white/5 bg-white/5 p-2.5">
-            <p className="text-[10px] uppercase tracking-wider text-slate-400">
-              Live output ·{" "}
-              <span lang="ar" dir="rtl">
-                الإنتاج الحالي
+              <span className="ml-auto text-[10px] text-slate-500">
+                row {panel.row + 1} · col {panel.col + 1}
               </span>
             </p>
-            <p className="text-2xl font-semibold tabular-nums text-slate-50">
-              {panel.powerW}{" "}
-              <span className="text-sm font-normal text-slate-400">W</span>
-            </p>
-            <p className="text-[10px] text-slate-500">
-              Night: no production. Showing today&apos;s totals.
-            </p>
           </div>
 
+          {t && (
+            <div className="rounded-lg border border-white/5 bg-white/5 p-2.5">
+              <p className="text-[10px] uppercase tracking-wider text-slate-400">
+                Live output ·{" "}
+                <span lang="ar" dir="rtl">
+                  الإنتاج الحالي
+                </span>
+              </p>
+              <p className="text-2xl font-semibold tabular-nums text-slate-50">
+                {t.powerW}{" "}
+                <span className="text-sm font-normal text-slate-400">W</span>
+              </p>
+              {t.powerW === 0 && (
+                <p className="text-[10px] text-slate-500">
+                  Night: no production. Showing today&apos;s totals.
+                </p>
+              )}
+            </div>
+          )}
+
           <dl className="grid grid-cols-2 gap-2">
-            <Metric
-              en="Today"
-              ar="اليوم"
-              value={`${panel.yieldTodayKwh} kWh`}
-            />
-            <Metric
-              en="Lifetime"
-              ar="الإجمالي"
-              value={`${panel.yieldTotalMwh} MWh`}
-            />
-            <Metric
-              en="Efficiency"
-              ar="الكفاءة"
-              value={`${panel.efficiencyPct}%`}
-            />
-            <Metric
-              en="Temperature"
-              ar="الحرارة"
-              value={`${panel.temperatureC} °C`}
-            />
-            <Metric en="Voltage" ar="الجهد" value={`${panel.voltageV} V`} />
-            <Metric en="Current" ar="التيار" value={`${panel.currentA} A`} />
+            {y && <Metric en="Today" ar="اليوم" value={`${y.todayKwh} kWh`} />}
+            {y && (
+              <Metric en="Lifetime" ar="الإجمالي" value={`${y.totalMwh} MWh`} />
+            )}
+            {info?.efficiencyPct !== undefined && (
+              <Metric
+                en="Efficiency"
+                ar="الكفاءة"
+                value={`${info.efficiencyPct}%`}
+              />
+            )}
+            {t && (
+              <Metric
+                en="Temperature"
+                ar="الحرارة"
+                value={`${t.temperatureC} °C`}
+              />
+            )}
+            {t && <Metric en="Voltage" ar="الجهد" value={`${t.voltageV} V`} />}
+            {t && <Metric en="Current" ar="التيار" value={`${t.currentA} A`} />}
           </dl>
 
           <dl className="space-y-1 border-t border-white/5 pt-2 text-[11px]">
-            <Row label="Model" value={`${panel.manufacturer} ${panel.model}`} />
+            {(info?.manufacturer || info?.model) && (
+              <Row
+                label="Model"
+                value={[info.manufacturer, info.model]
+                  .filter(Boolean)
+                  .join(" ")}
+              />
+            )}
             <Row label="Rated" value={`${panel.ratedPowerW} W`} />
-            <Row label="Serial" value={panel.serial} mono />
-            <Row
-              label="Installed"
-              value={new Date(panel.installedAt).toLocaleDateString("en-GB")}
-            />
-            <Row label="Last seen" value={timeAgo(panel.lastSeen)} />
+            {info?.serial && <Row label="Serial" value={info.serial} mono />}
+            {info?.installedAt && (
+              <Row
+                label="Installed"
+                value={new Date(info.installedAt).toLocaleDateString("en-GB")}
+              />
+            )}
+            {t && <Row label="Last seen" value={timeAgo(t.at)} />}
           </dl>
 
           <p className="hidden text-[10px] text-slate-500 sm:block">

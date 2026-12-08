@@ -25,7 +25,7 @@ export function useSiteClusters(
       sites.map((s) => ({
         type: "Feature" as const,
         properties: { siteId: s.id },
-        geometry: { type: "Point" as const, coordinates: s.lngLat },
+        geometry: { type: "Point" as const, coordinates: s.location },
       })),
     );
     return sc;
@@ -54,7 +54,7 @@ export function useSiteClusters(
         }
 
         const site = byId.get(props.siteId!)!;
-        return { key: site.id, lngLat: site.lngLat, sites: [site] };
+        return { key: site.id, lngLat: site.location, sites: [site] };
       });
   }, [index, sites, zoom]);
 }

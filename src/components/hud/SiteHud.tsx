@@ -2,49 +2,37 @@
 
 import { useRouter } from "next/navigation";
 import { useMapRoute } from "@/hooks/useMapRoute";
-import { panelId } from "@/lib/ids";
-import { PANEL_LAYOUT } from "@/lib/model";
+import { arraysAr, arraysEn } from "@/lib/i18n";
 import { routes } from "@/lib/routes";
 import { STATUS } from "@/lib/status";
-import { useAreas } from "@/store/areas";
-import { usePanels, useSites } from "@/store/sites";
+import { useAreas, useArrays, useSites } from "@/store/data";
 import { useUi } from "@/store/ui";
 import BackButton from "./BackButton";
+import HudCard, { HudMessage, Stat, StatusLine } from "./HudCard";
 
 export default function SiteHud() {
   const router = useRouter();
   const { cityId, areaId, siteId } = useMapRoute();
   const { areas } = useAreas(cityId);
   const { sites, status } = useSites(areaId);
-  const { panels } = usePanels(siteId);
-  const hoveredPanelIndex = useUi((s) => s.hoveredPanelIndex);
-  const setHoveredPanelIndex = useUi((s) => s.setHoveredPanelIndex);
+  const { arrays, status: arraysStatus, error } = useArrays(siteId);
+  const hoveredArrayId = useUi((s) => s.hoveredArrayId);
+  const setHoveredArrayId = useUi((s) => s.setHoveredArrayId);
   const transitioning = useUi((s) => s.transitioning);
   const area = areas?.features.find(
     (f) => f.properties.id === areaId,
   )?.properties;
   const site = sites?.find((s) => s.id === siteId);
 
-  const counts = panels?.reduce<Record<string, number>>((acc, p) => {
-    acc[p.status] = (acc[p.status] ?? 0) + 1;
-    return acc;
-  }, {});
-
   return (
-    <div className="pointer-events-auto absolute left-3 top-3 w-64 max-w-[calc(100%-4.5rem)] space-y-3 rounded-xl border border-white/10 bg-slate-950/75 p-3 shadow-xl backdrop-blur-md">
+    <HudCard sheet>
       <BackButton />
 
       {status === "loading" && (
         <div className="h-16 animate-pulse rounded bg-white/5" />
       )}
-
       {status !== "loading" && !site && (
-        <p className="text-sm text-slate-300">
-          Site not found ·{" "}
-          <span lang="ar" dir="rtl">
-            الموقع غير موجود
-          </span>
-        </p>
+        <HudMessage en="Site not found" ar="الموقع غير موجود" />
       )}
 
       {site && (
@@ -55,117 +43,106 @@ export default function SiteHud() {
                 className="text-[11px] uppercase tracking-wider"
                 style={{ color: area.color }}
               >
-                {area.name} ·{" "}
-                <span lang="ar" dir="rtl">
-                  {area.nameAr}
-                </span>
+                {area.name}
+                {area.nameAr && (
+                  <>
+                    {" · "}
+                    <span lang="ar" dir="rtl">
+                      {area.nameAr}
+                    </span>
+                  </>
+                )}
               </p>
             )}
             <h2 className="text-base font-semibold leading-tight text-slate-50">
               {site.name}
             </h2>
-            <p className="flex items-center gap-1.5 text-xs text-slate-300">
-              <span
-                className="h-2 w-2 rounded-full"
-                style={{ background: STATUS[site.status].color }}
-              />
-              {STATUS[site.status].en} ·{" "}
-              <span lang="ar" dir="rtl">
-                {STATUS[site.status].ar}
-              </span>
-            </p>
+            <StatusLine {...STATUS[site.status]} />
           </div>
 
-          <dl className="grid grid-cols-3 gap-2 text-center">
+          <dl className="grid grid-cols-3 gap-2">
             <Stat label="Capacity" value={`${site.capacityKw} kW`} />
-            <Stat label="Panels" value={String(site.panelCount)} />
+            <Stat label="Arrays" value={String(site.arrayCount)} />
             <Stat
               label="Since"
-              value={new Date(site.commissionedAt).getFullYear().toString()}
+              value={
+                site.commissionedAt
+                  ? String(new Date(site.commissionedAt).getFullYear())
+                  : "—"
+              }
             />
           </dl>
 
           <div>
             <p className="mb-1.5 text-[11px] text-slate-400">
-              Panels ·{" "}
+              {arraysEn(site.arrayCount)} ·{" "}
               <span lang="ar" dir="rtl">
-                الألواح
+                {arraysAr(site.arrayCount)}
               </span>
             </p>
-            <div className="grid grid-cols-6 gap-1">
-              {PANEL_LAYOUT.map((index, slot) => {
-                const p = panels?.find((x) => x.index === index);
-                const hovered = hoveredPanelIndex === index;
-                return (
-                  <button
-                    key={index}
-                    type="button"
-                    disabled={!p || transitioning}
-                    onClick={() =>
-                      router.push(
-                        routes.panel(
-                          cityId,
-                          areaId!,
-                          site.id,
-                          panelId(site.id, index),
-                        ),
-                      )
-                    }
-                    onMouseEnter={() => setHoveredPanelIndex(index)}
-                    onMouseLeave={() => setHoveredPanelIndex(null)}
-                    onFocus={() => setHoveredPanelIndex(index)}
-                    onBlur={() => setHoveredPanelIndex(null)}
-                    title={
-                      p
-                        ? `Panel ${slot + 1} · ${STATUS[p.status].en}`
-                        : undefined
-                    }
-                    aria-label={
-                      p
-                        ? `Open panel ${slot + 1}, ${STATUS[p.status].en}`
-                        : undefined
-                    }
-                    className={`flex h-7 items-center justify-center rounded text-[10px] font-medium tabular-nums transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sky-400 ${
-                      p
-                        ? "text-slate-950 hover:brightness-110"
-                        : "animate-pulse bg-white/5"
-                    } ${hovered ? "scale-110 ring-2 ring-sky-300" : ""}`}
-                    style={
-                      p ? { background: STATUS[p.status].color } : undefined
-                    }
-                  >
-                    {p ? slot + 1 : ""}
-                  </button>
-                );
-              })}
-            </div>
-            <p className="mt-1 text-[10px] text-slate-500">
-              Back row on top · click a panel to inspect it
-            </p>
-            {counts && (
-              <p className="mt-1.5 text-[10px] text-slate-500">
-                {Object.entries(counts)
-                  .map(
-                    ([s, n]) =>
-                      `${n} ${STATUS[s as keyof typeof STATUS].en.toLowerCase()}`,
-                  )
-                  .join(" · ")}
-              </p>
+            {arraysStatus === "error" && (
+              <HudMessage
+                en="Couldn't load arrays"
+                ar="تعذر تحميل المصفوفات"
+                detail={error}
+              />
             )}
+            <ul className="space-y-1">
+              {arraysStatus === "loading" &&
+                Array.from({ length: site.arrayCount }, (_, i) => (
+                  <li
+                    key={i}
+                    className="h-8 animate-pulse rounded-lg bg-white/5"
+                  />
+                ))}
+              {arrays?.map((a) => (
+                <li key={a.id}>
+                  <button
+                    type="button"
+                    disabled={transitioning}
+                    onClick={() =>
+                      router.push(routes.array(cityId, areaId!, site.id, a.id))
+                    }
+                    onMouseEnter={() => setHoveredArrayId(a.id)}
+                    onMouseLeave={() => setHoveredArrayId(null)}
+                    onFocus={() => setHoveredArrayId(a.id)}
+                    onBlur={() => setHoveredArrayId(null)}
+                    className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition focus-visible:outline-2 focus-visible:outline-sky-400 ${
+                      hoveredArrayId === a.id
+                        ? "bg-white/10 text-slate-50"
+                        : "bg-white/5 text-slate-200 hover:bg-white/10"
+                    }`}
+                  >
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full"
+                      style={{ background: STATUS[a.status].color }}
+                      title={STATUS[a.status].en}
+                    />
+                    <span className="flex-1 font-medium">{a.name}</span>
+                    <span className="tabular-nums text-slate-400">
+                      {a.layout.rows * a.layout.cols} panels
+                    </span>
+                    <svg
+                      width="12"
+                      height="12"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden
+                      className="text-slate-500"
+                    >
+                      <path d="M9 18l6-6-6-6" />
+                    </svg>
+                  </button>
+                </li>
+              ))}
+            </ul>
           </div>
         </>
       )}
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-lg bg-white/5 px-1 py-1.5">
-      <dt className="text-[10px] text-slate-400">{label}</dt>
-      <dd className="text-xs font-semibold tabular-nums text-slate-100">
-        {value}
-      </dd>
-    </div>
+    </HudCard>
   );
 }

@@ -1,4 +1,4 @@
-]633;E;{ echo "Required Notice: Copyright (c) 2026 Ahmed Habib (https://github.com/ahmedhabibsalah)"\x3b   echo\x3b   echo "Free for personal and other noncommercial use under the PolyForm Noncommercial"\x3b   echo "License 1.0.0 below. Any commercial use, including use inside a business or in a"\x3b   echo "paid product or service, requires a separate license from the author."\x3b   echo\x3b   curl -sSL https://raw.githubusercontent.com/polyformproject/polyform-licenses/1.0.0/PolyForm-Noncommercial-1.0.0.md\x3b } > LICENSE;0e3e324e-31ce-4414-a101-1e64d6bedd8b]633;CRequired Notice: Copyright (c) 2026 Ahmed Habib (https://github.com/ahmedhabibsalah)
+Required Notice: Copyright (c) 2026 Ahmed Habib (https://github.com/ahmedhabibsalah)
 
 Free for personal and other noncommercial use under the PolyForm Noncommercial
 License 1.0.0 below. Any commercial use, including use inside a business or in a

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { Layer, Source, useMap } from "react-map-gl/maplibre";
 import type { ExpressionSpecification } from "maplibre-gl";
-import type { AreaCollection } from "@/lib/types";
+import type { ResolvedAreaCollection as AreaCollection } from "@/lib/types";
 import { useUi } from "@/store/ui";
 
 export const AREAS_SOURCE = "areas";

@@ -19,11 +19,8 @@ export default function MapFrame({ children }: { children: ReactNode }) {
   }, [expanded]);
 
   return (
-    // reducedMotion="user": framer-motion follows the OS "reduce motion" setting.
     <MotionConfig reducedMotion="user">
-      {/* Placeholder reserves the card's height so content below doesn't jump. */}
       <div className="relative h-[65vh] min-h-[360px] w-full sm:h-[60vh]">
-        {/* Backdrop */}
         <motion.div
           aria-hidden
           className="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm"
