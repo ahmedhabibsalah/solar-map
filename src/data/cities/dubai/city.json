@@ -1,0 +1,10 @@
+{
+  "id": "dubai",
+  "name": "Dubai",
+  "nameAr": "دبي",
+  "center": [55.25, 25.1],
+  "attribution": {
+    "text": "© OpenStreetMap contributors via geoBoundaries (ODbL)",
+    "url": "https://www.geoboundaries.org"
+  }
+}

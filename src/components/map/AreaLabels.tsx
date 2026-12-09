@@ -1,7 +1,10 @@
 "use client";
 
+import { useMemo } from "react";
+import bbox from "@turf/bbox";
 import { Marker } from "react-map-gl/maplibre";
 import { useMapZoom } from "@/hooks/useMapZoom";
+import { metersPerPixel } from "@/lib/geo";
 import { sitesAr, sitesEn } from "@/lib/i18n";
 import type { ResolvedAreaCollection as AreaCollection } from "@/lib/types";
 import { useUi } from "@/store/ui";
@@ -11,22 +14,39 @@ interface Props {
   selectedId: string | null;
 }
 
-const HIDE_BELOW_ZOOM = 11.75;
-const FULL_FROM_ZOOM = 12.75;
+const HIDE_BELOW_PX = 140;
+const FULL_FROM_PX = 280;
+const M_PER_DEG = 111_320;
+
+function typicalSizeM(areas: AreaCollection) {
+  const sizes = areas.features
+    .map((f) => {
+      const [minX, minY, maxX, maxY] = bbox(f);
+      const lat = (minY + maxY) / 2;
+      const w = (maxX - minX) * M_PER_DEG * Math.cos((lat * Math.PI) / 180);
+      const h = (maxY - minY) * M_PER_DEG;
+      return { size: Math.min(w, h), lat };
+    })
+    .sort((a, b) => a.size - b.size);
+  return sizes[Math.floor(sizes.length / 2)] ?? null;
+}
 
 export default function AreaLabels({ areas, selectedId }: Props) {
   const hoveredAreaId = useUi((s) => s.hoveredAreaId);
   const zoom = useMapZoom();
-  if (!areas || zoom === null) return null;
+  const typical = useMemo(() => (areas ? typicalSizeM(areas) : null), [areas]);
+  if (!areas || zoom === null || !typical) return null;
+
+  const sizePx = typical.size / metersPerPixel(typical.lat, zoom);
 
   return (
     <>
       {areas.features.map(({ properties: a }) => {
         if (a.id === selectedId) return null;
         const hovered = a.id === hoveredAreaId;
-        if (!hovered && zoom < HIDE_BELOW_ZOOM) return null;
+        if (!hovered && sizePx < HIDE_BELOW_PX) return null;
 
-        const full = hovered || zoom >= FULL_FROM_ZOOM;
+        const full = hovered || sizePx >= FULL_FROM_PX;
         const dimmed = selectedId !== null && !hovered;
 
         return (

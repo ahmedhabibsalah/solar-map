@@ -27,8 +27,27 @@ import CameraController from "./CameraController";
 
 setWorkerUrl("/maplibre-gl-worker.mjs");
 
-const ATTRIBUTION =
-  'Areas: OCHA/HDX, CAPMAS via <a href="https://www.geoboundaries.org" target="_blank" rel="noopener">geoBoundaries</a> (CC BY 3.0 IGO) · Model: <a href="https://sketchfab.com/kking88gb" target="_blank" rel="noopener">kking88gb</a> (CC BY 4.0)';
+const MODEL_ATTRIBUTION =
+  'Model: <a href="https://sketchfab.com/kking88gb" target="_blank" rel="noopener">kking88gb</a> (CC BY 4.0)';
+
+const escapeHtml = (s: string) =>
+  s.replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ]!,
+  );
+
+function attributionFor(city: City) {
+  const credit = city.attribution;
+  if (!credit) return MODEL_ATTRIBUTION;
+  const text = escapeHtml(credit.text);
+  const areas = credit.url
+    ? `<a href="${escapeHtml(credit.url)}" target="_blank" rel="noopener">${text}</a>`
+    : text;
+  return `Areas: ${areas} · ${MODEL_ATTRIBUTION}`;
+}
 
 export default function MapShell({ city }: { city: City }) {
   const router = useRouter();
@@ -117,7 +136,10 @@ export default function MapShell({ city }: { city: City }) {
           maxPitch={70}
           maxZoom={23}
           style={{ position: "absolute", inset: 0 }}
-          attributionControl={{ compact: true, customAttribution: ATTRIBUTION }}
+          attributionControl={{
+            compact: true,
+            customAttribution: attributionFor(city),
+          }}
           interactiveLayerIds={[AREAS_FILL_LAYER]}
           cursor={pointer ? "pointer" : locked ? "default" : "grab"}
           dragPan={!locked}

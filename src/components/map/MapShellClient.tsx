@@ -12,7 +12,7 @@ const MapShell = dynamic(() => import("./MapShell"), {
 export default function MapShellClient({ cityId }: { cityId: string }) {
   const { city, status, error } = useCity(cityId);
 
-  if (city) return <MapShell city={city} />;
+  if (city) return <MapShell key={city.id} city={city} />;
   if (status === "loading")
     return <div className="h-full w-full bg-[#05070d]" />;
 

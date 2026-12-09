@@ -15,6 +15,8 @@ export interface City {
   center: LngLat;
 
   bbox?: [number, number, number, number];
+
+  attribution?: { text: string; url?: string };
 }
 
 export interface Area {

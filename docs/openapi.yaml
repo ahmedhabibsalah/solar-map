@@ -125,6 +125,13 @@ components:
           items: { type: number }
           minItems: 4
           maxItems: 4
+        attribution:
+          type: object
+          description: "Credit for the area boundaries, shown in the map's attribution"
+          required: [text]
+          properties:
+            text: { type: string }
+            url: { type: string, format: uri }
     Area:
       type: object
       required: [id, cityId, name, siteCount]

@@ -66,14 +66,17 @@ In short: IDs are opaque strings, coordinates are `[lng, lat]`, units live in fi
 are ISO 8601 UTC, panels are addressed by `row`/`col`, and errors are `{ "error": { "code", "message" } }`.
 
 **Built-in mock.** By default the app uses its own mock (`/api`, Next route handlers) with
-deterministic data for Port Said: the same request always returns the same data.
+deterministic data for Port Said (`/port-said`, districts with random sites) and Dubai (`/dubai`,
+one urban area with sites at fixed spots in its industrial zones): the same request always returns
+the same data. An area in `src/data/cities/<city>/areas.json` may list `sites` (name + `[lng, lat]`)
+to place sites at known spots instead of random ones.
 
 **Your own backend.** Point the app at any server that implements the contract:
 
 ```bash
 # .env.local
 NEXT_PUBLIC_DATA_SOURCE_URL=https://api.example.com/solar/v1
-NEXT_PUBLIC_DEFAULT_CITY=cairo   # city opened by "/"
+NEXT_PUBLIC_DEFAULT_CITY=cairo   # city opened by "/" (default: dubai)
 ```
 
 The server must allow CORS from the app's origin. Responses are validated at the boundary
@@ -114,7 +117,8 @@ docs/openapi.yaml      the API contract
 ## Credits and licenses
 
 - **3D model:** "soler panel setup" by [kking88gb](https://sketchfab.com/kking88gb), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: recompressed (meshopt, WebP texture). The panel close-up uses a generated cell texture.
-- **District boundaries:** OCHA ROMENA/HDX, CAPMAS, via [geoBoundaries](https://www.geoboundaries.org), [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/). Changes: clipped to the urban area and simplified.
+- **District boundaries (Port Said):** OCHA ROMENA/HDX, CAPMAS, via [geoBoundaries](https://www.geoboundaries.org), [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/). Changes: clipped to the urban area and simplified.
+- **Dubai outline:** © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, via [geoBoundaries](https://www.geoboundaries.org), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Changes: clipped to the urban area and simplified. Site spots are approximate and fictional.
 - **Basemap:** [OpenFreeMap](https://openfreemap.org) · © [OpenMapTiles](https://openmaptiles.org) · data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The public OpenFreeMap instance has no uptime guarantee; self-host the tiles or use a paid provider for production.
 - **Telemetry and manufacturer names** in the mock data are fictional.
 

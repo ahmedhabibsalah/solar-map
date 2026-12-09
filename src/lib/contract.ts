@@ -10,6 +10,12 @@ const city = z.object({
   nameAr: z.string().optional(),
   center: lngLat,
   bbox: z.tuple([z.number(), z.number(), z.number(), z.number()]).optional(),
+  attribution: z
+    .object({
+      text: z.string(),
+      url: z.url({ protocol: /^https?$/ }).optional(),
+    })
+    .optional(),
 });
 
 const ring = z.array(lngLat);

@@ -41,6 +41,23 @@ export function getCities(): City[] {
 const siteCountFor = (areaId: string) =>
   seeded(`count:${areaId}`).number.int({ min: 1, max: 10 });
 
+function spotsFor(areaId: string) {
+  const dot = areaId.indexOf(".");
+  const cityId = areaId.slice(0, dot);
+  const slug = areaId.slice(dot + 1);
+  return CITY_DATA[cityId]?.areas.features.find(
+    (f) => f.properties.slug === slug,
+  )?.properties.sites;
+}
+
+function serialPrefix(id: string) {
+  const cityId = id.slice(0, id.indexOf("."));
+  const words = cityId.split("-");
+  return (
+    words.length > 1 ? words.map((w) => w[0]).join("") : cityId.slice(0, 2)
+  ).toUpperCase();
+}
+
 export function getAreas(cityId: string): AreaCollection | null {
   const data = CITY_DATA[cityId];
   if (!data) return null;
@@ -61,7 +78,7 @@ export function getAreas(cityId: string): AreaCollection | null {
           labelPoint:
             f.properties.labelPoint ??
             (centroid(f.geometry).geometry.coordinates as LngLat),
-          siteCount: siteCountFor(id),
+          siteCount: f.properties.sites?.length ?? siteCountFor(id),
         },
       };
     }),
@@ -90,9 +107,10 @@ function randomPointIn(
   throw new Error(`Could not place a point inside ${area.properties.id}`);
 }
 
-function siteLayout(id: string, area: AreaFeature) {
+function siteLayout(id: string, area: AreaFeature, n: number) {
   const f = seeded(`site:${id}`);
-  const location = randomPointIn(f, area);
+  const spot = spotsFor(area.properties.id)?.[n];
+  const location = spot ? spot.location : randomPointIn(f, area);
   const headingDeg = f.helpers.arrayElement([180, 165, 195, 150, 210, 135]);
   const commissionedAt = f.date
     .between({ from: "2019-01-01", to: "2025-12-31" })
@@ -109,12 +127,15 @@ function siteLayout(id: string, area: AreaFeature) {
 
 function buildSite(area: AreaFeature, n: number): Site {
   const id = siteId(area.properties.id, n);
-  const layout = siteLayout(id, area);
+  const layout = siteLayout(id, area, n);
   const arrays = buildArrays(id, layout);
+  const spot = spotsFor(area.properties.id)?.[n];
   return {
     id,
     areaId: area.properties.id,
-    name: `${area.properties.name} PV-${String(n + 1).padStart(2, "0")}`,
+    name: spot
+      ? `${spot.name} PV`
+      : `${area.properties.name} PV-${String(n + 1).padStart(2, "0")}`,
     location: layout.location,
     status: worstStatus(arrays.map((a) => a.status)),
     capacityKw: (arrays.length * PANELS_PER_ARRAY * PANEL_RATED_W) / 1000,
@@ -137,7 +158,7 @@ function findSite(id: string) {
   if (!parsed) return null;
   const area = getArea(parsed.areaId);
   if (!area || parsed.n >= area.properties.siteCount) return null;
-  return { area, layout: siteLayout(id, area) };
+  return { area, layout: siteLayout(id, area, parsed.n) };
 }
 
 function buildArrays(
@@ -229,7 +250,7 @@ function buildPanel(array: string, slot: number): Panel {
       totalMwh: f.number.float({ min: 1.2, max: 4.8, fractionDigits: 2 }),
     },
     info: {
-      serial: `PS-${f.string.alphanumeric({ length: 10, casing: "upper" })}`,
+      serial: `${serialPrefix(array)}-${f.string.alphanumeric({ length: 10, casing: "upper" })}`,
       manufacturer: f.helpers.arrayElement([
         "Helion",
         "Sahra Solar",

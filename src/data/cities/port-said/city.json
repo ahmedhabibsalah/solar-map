@@ -2,5 +2,9 @@
   "id": "port-said",
   "name": "Port Said",
   "nameAr": "بورسعيد",
-  "center": [32.293, 31.248]
+  "center": [32.293, 31.248],
+  "attribution": {
+    "text": "OCHA/HDX, CAPMAS via geoBoundaries (CC BY 3.0 IGO)",
+    "url": "https://www.geoboundaries.org"
+  }
 }

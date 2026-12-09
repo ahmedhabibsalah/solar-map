@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMapRoute } from "@/hooks/useMapRoute";
-import { sitesAr, sitesEn } from "@/lib/i18n";
+import { areasAr, areasEn, sitesAr, sitesEn } from "@/lib/i18n";
 import { routes } from "@/lib/routes";
 import { useAreas, useCity } from "@/store/data";
 import { useUi } from "@/store/ui";
@@ -37,10 +37,12 @@ export default function CityHud() {
             </span>
           </span>
           <span className="text-[11px] text-slate-400">
-            {status === "error" ? "Couldn't load areas" : `${count} areas · `}
+            {status === "error"
+              ? "Couldn't load areas"
+              : `${areasEn(count)} · `}
             {status !== "error" && (
               <span lang="ar" dir="rtl">
-                {count} مناطق
+                {areasAr(count)}
               </span>
             )}
           </span>
